@@ -1,0 +1,11 @@
+﻿# Build artifacts
+tmp_build/node_modules/
+tmp_pdf_pages/
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# Temp
+*.tmp
+*~

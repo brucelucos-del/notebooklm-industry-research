@@ -1,0 +1,237 @@
+---
+name: notebooklm-industry-research
+description: >-
+  NotebookLM 產業研究工作流：7 步驟把一個公司或產業研究到理解、內化成知識。
+  用 Deep Research 收集資料、篩選補齊、建立術語表與全局觀，用顆粒度三連問深挖商業邏輯，
+  填學習單內化，存回 Obsidian 知識庫。Use when the user wants to research a company or industry
+  with NotebookLM, mentions Deep Research, 顆粒度三連問, 產業研究, 學習單,
+  NotebookLM 產業研究工作流, or wants to turn a company/industry into a story they can explain.
+---
+
+# NotebookLM 產業研究工作流
+
+7 步驟把一個公司或產業「研究到理解、內化成知識」，搭配 NotebookLM MCP 工具半自動執行，最後存回 Obsidian vault。
+
+## 前置條件
+
+- NotebookLM MCP 已連線（確認 `notebook_list` 能回應）。若 auth 過期，跑 `nlm login` 後呼叫 `refresh_auth`。
+- Obsidian vault 路徑：`C:\Users\Bruce.Lee\Documents\Obsidian-Codex-Vault`
+- 知識庫目錄：`知識庫/`
+- 來源知識頁：`[[NotebookLM 產業研究工作流 7 步驟]]`
+
+## 開始前｜你需要準備的東西
+
+| 必要工具 | 建議資料 | 操作原則 |
+|---|---|---|
+| 可登入的 NotebookLM 帳號 | 公司官網、年報、法說會簡報 | 每一輪研究只放一個題目進同一個 Notebook |
+| 要研究的公司或產業名稱 | 長篇訪談、Podcast、YouTube 或產業報告 | 重要結論都回看來源，不把 AI 摘要直接當成事實 |
+| 30–60 分鐘的專注時間 | 先不用蒐集太多；Step 1 會先幫你找到起點 | — |
+
+## 流程總覽
+
+| 步驟 | 做什麼 | MCP 工具 | 自動/人工 |
+|---|---|---|---|
+| Step 0 | 定義主角與主線、建 Notebook | `notebook_create` | 人工選主題 → 自動建本 |
+| Step 1 | Deep Research 破冰 | `research_start` → `research_status` → `research_import` | 自動跑 → 人工確認方向 |
+| Step 2 | 篩選來源 + 補資料 | `notebook_get` / `source_add` / `source_delete` | 人工篩選 → Codex 執行 |
+| Step 3 | 建立術語表 | `studio_create(report)` 或 `notebook_query` | 自動 |
+| Step 4 | 掌握全局觀 | `studio_create(mind_map)` + 選配 Studio 產出 | 自動 |
+| Step 5 | 顆粒度三連問 | `notebook_query` × 多輪 | 自動跑每輪 → 人工讀完再繼續 |
+| Step 6 | 填學習單 + 驗證 | `notebook_query` | 人工填 → 自動驗證 |
+| Step 7 | 存回 Obsidian | `note_create` + filesystem | 自動存檔 |
+
+## Step 0｜定義主角與主線
+
+1. 詢問使用者要研究的公司或產業名稱。產業建議先挑龍頭公司切入。
+2. 詢問主線問題：「你帶著什麼想知道的答案去研究？」
+3. **調整 NotebookLM 輸出語言**：在筆記本設定裡將輸出語言調整為使用者習慣的語言（如繁體中文）。這一步容易忘記，但影響後續所有產出的語言。
+4. 用 `notebook_create` 建立新筆記本，標題為「[主題] 產業研究」。
+5. 記住 notebook_id，後續所有步驟使用。
+
+**完成檢查**：能用一句話說出研究題目；知道接下來哪些資料與主角有關、哪些可以先忽略。
+
+## Step 1｜Deep Research 破冰
+
+1. 從 `references/prompts.md` 讀取 Step 1 Deep Research Prompt。
+2. 把 `[公司名稱]` 替換成使用者指定的主題。
+3. 用 `research_start` 啟動 Deep Research（mode=deep, source=web）。**提醒：選 Deep 不選 Fast——Fast 只找少量來源；Deep 會蒐集較多來源並產出報告。**
+4. 用 `research_status` 輪詢直到完成（約 5 分鐘）。注意：`research_status` 可能在 300 秒超時，但研究仍在背景繼續。超時後用 `research_status` 搭配 `max_wait=0` 做單次輪詢確認狀態。
+5. 研究完成後，用 `research_import` 匯入來源到筆記本。注意：`research_import` 可能也在 300 秒超時，匯入仍在背景進行。超時後用 `notebook_get` 確認來源數量是否已增加。
+6. 完成後向使用者報告：找到了多少來源、研究摘要。**提醒：這一步的結果是起點，不是已驗證的研究結論。**
+
+**完成檢查**：Notebook 內有一份結構化報告；來源清單已有數十個可供篩選的項目。
+
+## Step 2｜篩選來源 + 補資料
+
+1. 用 `notebook_get` 列出筆記本裡所有來源。
+2. 向使用者展示來源清單，標註每個來源的標題和類型。
+3. **篩選標準**（符合任一就建議移除）：
+   - 不足 500 字的短篇
+   - 全篇列點、沒有完整論述
+   - 沒有推理過程或明確結論
+   - 只列股票代號或公司名稱，沒有分析
+4. **保留標準**：有具體數字、有完整推理邏輯、有明確觀點的長篇。**提醒：不是來源最多，而是足以交叉驗證。**
+5. 使用者確認後，用 `source_delete` 移除不需要的來源。
+6. 建議補充方向：公司官網投資人專區／法說會簡報、公開資訊觀測站、產業價值鏈平台 `ic.tpex.org.tw`、創投 investment memo、創辦人長篇 Podcast。用 `source_add(url=...)` 加入。**提醒：若暫時找不到補充資料，保留 5 份以上高品質來源即可往下做。**
+
+**完成檢查**：保留的每份來源都有可追溯的觀點或事實；至少有 5 份高品質來源。
+
+## Step 3｜建立術語表
+
+1. 從 `references/prompts.md` 讀取 Step 3 術語表 Prompt。
+2. 用 `studio_create(notebook_id, artifact_type="report")` 生成研讀指南。
+3. 或用 `notebook_query` 直接問術語表 Prompt。**提醒：術語表不是背單字；重點是知道它在產業、商業模式或投資分析裡為何重要。看不懂的詞，回來源看它在句子中的實際用途。**
+4. 把結果整理給使用者，標註最關鍵的 20% 術語。
+
+**完成檢查**：有一份按重要度排序的術語表；能辨認後續資料中最常出現的核心詞。
+
+## Step 4｜掌握全局觀
+
+1. 用 `studio_create(notebook_id, artifact_type="mind_map")` 生成心智圖。**提醒：先掌握資料涵蓋的子主題，才知道真正該從哪裡深入。直接提問容易只找符合自己預設的答案。**
+2. 也可以用 `studio_create(notebook_id, artifact_type="report")` 生成簡介文件。
+3. 向使用者展示全局觀摘要。
+4. **選配｜額外 Studio 產出**：根據研究主題，可額外生成：
+   - `studio_create(artifact_type="data_table")` — 資料表，適合整理競爭對手比較、財務數據等結構化資訊
+   - Briefing Doc（報告類型）— 適合生成可分享的產業洞察簡報
+   - 實戰經驗：冠捷案例中額外建了 2 張資料表 + 1 份 Briefing Doc，比 SOP 規定的更豐富，對後續 Step 5 分析很有幫助
+
+**完成檢查**：知道資料的大框架與主要分支；已標記幾個想追問、但還不急著下結論的方向。
+
+## Step 5｜顆粒度三連問深入
+
+**這是核心步驟，需要多輪互動。從 `references/prompts.md` 讀取所有 Step 5 Prompt。**
+
+> **實戰提醒**：NotebookLM 會自動推薦內建 Prompt（如「Discuss what these sources say about…」），這些 Prompt 品質不差，可以當成 Step 5 的暖身或補充。但不要只靠內建 Prompt 跳過設計好的顆粒度三連問——三連問的「大→中→小」漸進式架構是為了確保你從輪廓到理解到內化，跳過會讓分析停留在表面。使用者也常自訂針對性問題（如「分析 2025 年虧損的應對策略」），這很好，建議在三連問之後再追問。
+
+> **5-1 公司版與產業版的關係**：SOP 原始 PDF（Page 16）寫「公司題目可用公司版；產業題目可改用產業版」，看似二選一。但補充版 MD 和實戰經驗都確認：**公司研究時兩個都跑**——先用公司版建立公司本身的故事骨架，再用產業版拉開視野看公司在產業裡的位置。產業研究時可直接用產業版。三連問（5-2 大/中/小）則以公司版為主。
+
+### 5-1 主角與主線（先跑公司版，再跑產業版）
+
+1. 讀取 5-1 公司版 Prompt，替換 `[公司名稱]`，用 `notebook_query` 執行。**提醒：硬體產業可用上中下游；軟體與品牌更適合用競合或生態系。目標不是列玩家清單，而是說清楚誰影響誰、為何重要。**
+2. 把回答**立刻存為** `note_create`（標題：「5-1 主角與主線 - 公司版」）。
+3. 讀取 5-1 產業版 Prompt，替換 `[公司所在的產業]`，用 `notebook_query` 執行。
+4. 同樣存為 note。
+5. **暫停**：讓使用者讀完兩個版本的主角與主線，確認理解再繼續。
+
+### 5-2 顆粒度三連問（大→中→小，每問完讀完再問下一個）
+
+1. **大顆粒**：讀取大顆粒 Prompt，替換 `[公司名稱]`，用 `notebook_query` 執行。存為 note。**提醒：先建立座標；不要急著追營收、事件等細節。**
+2. **暫停**：讓使用者讀完再繼續。
+3. **中顆粒**：讀取中顆粒 Prompt，用 `notebook_query` 執行。存為 note。**提醒：這一層幫你理解「為什麼會成功／受挫」，不是只背事件。**
+4. **暫停**：讓使用者讀完再繼續。
+5. **小顆粒**：讀取小顆粒 Prompt，用 `notebook_query` 執行。存為 note。**提醒：若仍無法用自己的話講出來，回到大、中顆粒度補追問。**
+6. **暫停**：讓使用者讀完，確認能不能用 30 秒講給朋友聽。
+
+### 選配｜FAQ 問題清單
+
+1. 如果使用者想繼續探索，從 `references/prompts.md` 讀取公司版/產業版 FAQ。
+2. 讓使用者挑 2-3 個問題，用 `notebook_query` 逐一執行。
+3. 存為 note。
+
+### 選配｜自訂問題
+
+1. 使用者可以根據研究中發現的具體問題自訂 Prompt（如「分析 XX 部門的虧損原因」、「XX 公司的應對策略」）。
+2. 這些自訂問題比通用 Prompt 更有針對性，建議在三連問之後、FAQ 之前使用。
+3. 存為 note。
+
+### 做完檢查
+
+確認使用者手上有：主角和主線的理解、商業邏輯和關鍵轉折、30 秒口語版。**你能指出主角、商業邏輯、護城河與轉折；有一條能把這些要素串成故事的主線。**
+
+## Step 6｜填寫學習單 + 驗證
+
+> **為什麼這一步不能跳過**：Step 1-5 的產出都是「AI 整理給你看的」。Step 6 是唯一要求你用自己的話重述的步驟——寫不出來的部分就是你還沒理解的。跳過這一步，研究就停留在「讀了 AI 的整理」層次，沒有內化。
+
+1. 向使用者展示 7 題學習單模板（見 `references/prompts.md`）。**提醒：看過不等於理解；寫不出來正是找出盲點的機會。也可以用語音輸入，想像正在向朋友介紹。**
+2. **使用者用自己的話填寫**——這步不能代勞。
+3. **如果使用者要求協助**：可以先用 AI 回覆整理一份草稿版存為 note，但必須標註「草稿版，請用自己的話改寫後再驗證」。使用者看完草稿後用自己的話重寫，再進行驗證。
+4. 使用者填完後，把學習單內容貼入驗證 Prompt。**提醒：不要只看 AI 的稱讚；把指出的問題回填進學習單，形成校正版。**
+5. 用 `notebook_query` 執行驗證 Prompt，讓 NotebookLM 挑錯。
+6. 把驗證結果存為 note（標題：「Step 6 驗證結果 - AI挑錯」）。
+7. 把驗證結果回報給使用者，標註事實錯誤、遺漏、偏差。使用者根據回饋修正學習單，形成校正版。
+
+**完成檢查**：學習單已用自己的話完成並校正；重要數字、結論都能回到來源查證。
+
+## Step 7｜存回 Obsidian 知識庫
+
+1. 收集本輪研究的所有成果：
+   - 5-1 主角與主線（公司版 + 產業版）
+   - 5-2 三連問回答（大/中/小顆粒）
+   - FAQ 回答（如有）
+   - 自訂問題回答（如有）
+   - 學習單校正版
+   - 30 秒口語版
+2. 在 Obsidian vault `知識庫/` 新建筆記：
+   - 檔名：`[公司名稱] 產業研究.md`
+   - Frontmatter：
+
+     ```yaml
+     ---
+     title: [公司名稱] 產業研究
+     type: research
+     created: '[今日日期]'
+     source:
+       - NotebookLM/[notebook_id]
+     tags:
+       - 產業研究
+       - NotebookLM
+     related:
+       - NotebookLM 產業研究工作流 7 步驟
+     ---
+     ```
+
+   - 內容結構：
+     - `# [公司名稱] 產業研究`
+     - `## 主角與主線`（5-1 公司版 + 產業版摘要）
+     - `## 商業邏輯與轉折`（中顆粒摘要）
+     - `## 30 秒口語版`（小顆粒結果）
+     - `## 學習單校正版`（Step 6 驗證後的版本）
+     - `## FAQ`（如有）
+3. 用 `note_create` 在 NotebookLM 裡存一則總結 note。
+4. 核心成果（學習單校正版）建議用 `source_add(text=...)` 轉成來源，變成下次研究的起點。
+5. 向使用者報告完成，附上 Obsidian 筆記的檔案路徑。
+
+**完成檢查**：核心內容已存記事；必要時轉為來源；知道下次新資料要怎麼比較。
+
+## 最後檢查｜完成本輪研究前，逐項確認
+
+| 資料 | 理解 | 累積 |
+|---|---|---|
+| 主題明確；Deep Research 已完成 | 術語表與全局觀已建立 | 學習單已用自己的話完成並校正 |
+| 來源已篩選；至少保留 5 份高品質來源 | 已完成主角、主線與三連問 | 核心內容已存記事；必要時轉為來源 |
+| 重要數字、結論都能回到來源查證 | 能用 30 秒說清楚題目 | 知道下次新資料要怎麼比較 |
+
+## 卡住怎麼辦
+
+- **資料太少**：用 `research_start` 再跑一輪 Deep Research，或手動 `source_add` 補資料。
+- **回答太籠統**：在 `notebook_query` 裡加更具體的追問。
+- **冷門產業**：先跑產業版 Deep Research，再從產業裡找龍頭公司切入。
+- **NotebookLM auth 過期**：在 terminal 跑 `nlm login`（會自動連接已開啟的 Chrome session），然後呼叫 `refresh_auth` 重新載入認證。如果 `nlm login` 超時，加長 timeout 到 120 秒。
+- **MCP 斷線但 Chrome 還開著**：可以用 Chrome browser 的 Playwright evaluate 讀取筆記本頁面內容（對話歷史、來源清單、Studio 產出），作為 MCP 的替代方案。
+- **research_status 或 research_import 超時**：這些操作可能在 300 秒超時但仍在背景執行。用 `max_wait=0` 做單次輪詢確認狀態，或用 `notebook_get` 確認來源數量。
+
+## 與 Obsidian 知識庫的整合
+
+完成後，這份研究會存入 vault 的 `知識庫/` 目錄，並透過 `related` frontmatter 連結到 `[[NotebookLM 產業研究工作流 7 步驟]]` 這個母頁。母頁記錄了完整的方法論，每份研究筆記則是具體的實作成果。
+
+## 實戰經驗（2026-07 冠捷科技案例）
+
+以下為實際跑過一輪完整工作流後的經驗整理，供後續執行參考。
+
+### 跑得順的部分
+
+- **Step 0-4 與 SOP 高度一致**：建筆記本、Deep Research 收源、篩選補充、術語表、心智圖都有照 SOP 走，產出品質穩定。
+- **5-1 產業版 Prompt 效果很好**：上中下游架構讓 AI 自動組織出清晰的產業地圖，比公司版更能拉開視野。
+- **Studio 額外產出有價值**：額外建了 2 張資料表（競爭對手比較、企業概覽）+ 1 份 Briefing Doc，對 Step 5 分析很有幫助。建議 Step 4 開始就多建幾個 Studio 產出。
+
+### 容易跳過的部分
+
+- **Step 5 三連問最容易被跳過**：使用者傾向用 NotebookLM 內建推薦 Prompt 或自訂問題替代。內建 Prompt 當暖身可以，但三連問的漸進式架構（輪廓→邏輯→口語驗收）不可省略——否則分析停留在表面。
+- **Step 6 學習單最常被跳過**：這一步看起來像「作業」，但它是唯一把「看過」變成「理解」的機制。建議至少跑一次驗證 Prompt，即使學習單是草稿版。
+- **每個 Prompt 跑完要立刻存 note**：實戰中發現如果跑完不馬上存，對話一多就容易找不到之前的回答。
+
+### 操作提醒
+
+- `nlm login` 可以自動連接已開啟的 Chrome session，不需要手動登入。timeout 設 120 秒。
+- `notebook_query` 的 timeout 設 120 秒已足夠，通常 25-35 秒就會回應。
+- 每個 `notebook_query` 回應後，用 `note_create` 存成 note，標題格式：「Step X - [主題]」。

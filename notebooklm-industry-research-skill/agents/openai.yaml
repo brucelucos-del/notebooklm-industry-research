@@ -1,0 +1,4 @@
+﻿interface:
+  display_name: "NotebookLM 產業研究"
+  short_description: "7 步驟 SOP：Deep Research 到存回 Obsidian"
+  default_prompt: "我想研究某公司，用 NotebookLM 跑產業研究工作流"
