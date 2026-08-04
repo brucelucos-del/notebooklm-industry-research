@@ -10,14 +10,47 @@ description: >-
 
 # NotebookLM 產業研究工作流
 
-7 步驟把一個公司或產業「研究到理解、內化成知識」，搭配 NotebookLM MCP 工具半自動執行，最後存回 Obsidian vault。
+7 步驟把一個公司或產業「研究到理解、內化成知識」，搭配 NotebookLM MCP 工具或 `nlm` CLI 半自動執行，最後存回 Obsidian vault。
 
 ## 前置條件
 
-- NotebookLM MCP 已連線（確認 `notebook_list` 能回應）。若 auth 過期，跑 `nlm login` 後呼叫 `refresh_auth`。
+- **NotebookLM（已更名為 Gemini Notebook）**：URL 從 `notebooklm.google.com` → `notebook.google.com`。需 `nlm` CLI v0.9.6+（舊版 v0.6.5 因 URL 變更無法認證）。用 `nlm --version` 確認，`uv tool upgrade notebooklm-mcp-cli` 升級。
+- **NotebookLM MCP 已連線**（確認 `notebook_list` 能回應）。若 MCP 未配置，在 `~/.codex/config.toml` 加入以下設定後重啟 Codex：
+
+  ```toml
+  [mcp_servers.notebooklm]
+  command = 'C:\Users\Bruce.Lee\.local\bin\notebooklm-mcp.EXE'
+  args = ['--transport', 'stdio']
+  startup_timeout_sec = 120
+
+  [mcp_servers.notebooklm.env]
+  NOTEBOOKLM_HL = "zh-TW"
+  ```
+
+- **MCP 未連線時的 fallback**：所有 MCP 工具都有對應的 `nlm` CLI 指令（見下方對照表），可直接用 CLI 執行完整工作流。
 - Obsidian vault 路徑：`C:\Users\Bruce.Lee\Documents\Obsidian-Codex-Vault`
 - 知識庫目錄：`知識庫/`
 - 來源知識頁：`[[NotebookLM 產業研究工作流 7 步驟]]`
+
+## MCP 工具與 CLI 指令對照表
+
+| MCP 工具 | nlm CLI 指令 | 說明 |
+|---|---|---|
+| `notebook_create` | `nlm create notebook "標題"` | 建立新筆記本 |
+| `notebook_list` | `nlm list notebooks` | 列出所有筆記本 |
+| `notebook_get` | `nlm get notebook "ID"` | 取得筆記本詳情與來源 |
+| `research_start` | `nlm research start "查詢" --mode deep -n "ID"` | 啟動 Deep Research |
+| `research_status` | `nlm research status "ID" --max-wait 0` | 輪詢研究狀態 |
+| `research_import` | `nlm research import "ID" "TASK_ID"` | 匯入研究來源 |
+| `source_add` | `nlm source add "ID" --url "URL"` 或 `--text "內容"` | 新增來源 |
+| `source_delete` | `nlm source delete "SOURCE_ID" -y` | 刪除來源 |
+| `notebook_query` | `nlm query notebook "ID" "問題" --timeout 120` | 向筆記本提問 |
+| `note_create` | `nlm note create "ID" --title "標題" --content "內容"` | 新增 note |
+| `studio_create(mind_map)` | `nlm create mindmap "ID" --title "標題" -y` | 建立心智圖 |
+| `studio_create(report)` | `nlm create report "ID" --format "Briefing Doc" -y` | 建立報告 |
+| `studio_create(data_table)` | `nlm create data-table "ID" "描述" -y` | 建立資料表（需 description） |
+| `studio_status` | `nlm studio status "ID"` | 查詢 Studio 產出狀態 |
+| `chat_configure` | `nlm chat configure "ID" --goal default` | 調整聊天設定 |
 
 ## 開始前｜你需要準備的東西
 
@@ -79,16 +112,17 @@ description: >-
 ## Step 3｜建立術語表
 
 1. 從 `references/prompts.md` 讀取 Step 3 術語表 Prompt。
-2. 用 `studio_create(notebook_id, artifact_type="report")` 生成研讀指南。
-3. 或用 `notebook_query` 直接問術語表 Prompt。**提醒：術語表不是背單字；重點是知道它在產業、商業模式或投資分析裡為何重要。看不懂的詞，回來源看它在句子中的實際用途。**
-4. 把結果整理給使用者，標註最關鍵的 20% 術語。
+2. 把 Prompt 裡的 `[你的主題]` 替換成研究主題。
+3. 用 `studio_create(notebook_id, artifact_type="report", report_format="Study Guide", custom_prompt="<步驟 1 讀取的術語表 Prompt>")` 生成研讀指南。**研讀指南的內容來自核心術語 Prompt，不是內建通用模板。**
+4. 也可以用 `notebook_query` 執行同一個術語表 Prompt，作為快速預覽（不需等待 Studio 生成）。
+5. 把結果整理給使用者，標註最關鍵的 20% 術語。**提醒：術語表不是背單字；重點是知道它在產業、商業模式或投資分析裡為何重要。看不懂的詞，回來源看它在句子中的實際用途。**
 
-**完成檢查**：有一份按重要度排序的術語表；能辨認後續資料中最常出現的核心詞。
+**完成檢查**：有一份按重要度排序的術語表（來自核心術語 Prompt 生成的研讀指南）；能辨認後續資料中最常出現的核心詞。
 
 ## Step 4｜掌握全局觀
 
 1. 用 `studio_create(notebook_id, artifact_type="mind_map")` 生成心智圖。**提醒：先掌握資料涵蓋的子主題，才知道真正該從哪裡深入。直接提問容易只找符合自己預設的答案。**
-2. 也可以用 `studio_create(notebook_id, artifact_type="report")` 生成簡介文件。
+2. 也可以用 `studio_create(notebook_id, artifact_type="report", report_format="Briefing Doc")` 生成簡介文件。
 3. 向使用者展示全局觀摘要。
 4. **選配｜額外 Studio 產出**：根據研究主題，可額外生成：
    - `studio_create(artifact_type="data_table")` — 資料表，適合整理競爭對手比較、財務數據等結構化資訊
@@ -190,6 +224,9 @@ description: >-
 3. 用 `note_create` 在 NotebookLM 裡存一則總結 note。
 4. 核心成果（學習單校正版）建議用 `source_add(text=...)` 轉成來源，變成下次研究的起點。
 5. 向使用者報告完成，附上 Obsidian 筆記的檔案路徑。
+6. **未來更新研究**：下次看到產業新消息時，從 `references/prompts.md` 讀取 Step 7 更新研究 Prompt。把新資料用 `source_add` 加入同一個 Notebook（不要另開），再用 `notebook_query` 執行更新研究 Prompt，比較新舊變化。
+eferences/prompts.md 讀取 Step 7 更新研究 Prompt。把新資料用 source_add 加入同一個 Notebook（不要另開），再用 
+otebook_query 執行更新研究 Prompt，比較新舊變化。
 
 **完成檢查**：核心內容已存記事；必要時轉為來源；知道下次新資料要怎麼比較。
 
@@ -206,8 +243,12 @@ description: >-
 - **資料太少**：用 `research_start` 再跑一輪 Deep Research，或手動 `source_add` 補資料。
 - **回答太籠統**：在 `notebook_query` 裡加更具體的追問。
 - **冷門產業**：先跑產業版 Deep Research，再從產業裡找龍頭公司切入。
-- **NotebookLM auth 過期**：在 terminal 跑 `nlm login`（會自動連接已開啟的 Chrome session），然後呼叫 `refresh_auth` 重新載入認證。如果 `nlm login` 超時，加長 timeout 到 120 秒。
-- **MCP 斷線但 Chrome 還開著**：可以用 Chrome browser 的 Playwright evaluate 讀取筆記本頁面內容（對話歷史、來源清單、Studio 產出），作為 MCP 的替代方案。
+- **NotebookLM auth 過期**：在 terminal 跑 `nlm login`（v0.9.6 會自動啟動 Chrome 並偵測登入，內建 300 秒 timeout）。認證成功後呼叫 `refresh_auth` 重新載入 MCP 認證。若 `nlm login` 失敗，依序嘗試：
+  1. `nlm login --force`：強制重新認證（不加 `--clear` 可保留已登入的 Google session）。
+  2. `nlm login --force --clear`：清除舊 Chrome profile 後重新登入（適用切換帳號）。
+  3. **CDP cookie 提取法**（上述都失敗時）：用 `--remote-debugging-port=9222 --remote-allow-origins=*` 啟動 Chrome，登入後用 Python websocket 從 CDP 提取 cookies，再用 `nlm login --manual --file cookies.txt` 匯入。詳見實戰經驗段落。
+- **nlm CLI 版本過舊**：v0.6.5 及更早版本因 NotebookLM 更名為 Gemini Notebook（URL 變更）而無法認證。用 `uv tool upgrade notebooklm-mcp-cli` 升級到 v0.9.6+。若 binary 被佔用無法替換，先 `Stop-Process -Name notebooklm-mcp -Force` 再手動複製。
+- **MCP 斷線但 Chrome 還開著**：可以用 Chrome browser 的 Playwright evaluate 讀取筆記本頁面內容（對話歷史、來源清單、Studio 產出），作為 MCP 的替代方案。也可以直接用 `nlm` CLI 完成所有操作。
 - **research_status 或 research_import 超時**：這些操作可能在 300 秒超時但仍在背景執行。用 `max_wait=0` 做單次輪詢確認狀態，或用 `notebook_get` 確認來源數量。
 
 ## 與 Obsidian 知識庫的整合
@@ -232,6 +273,45 @@ description: >-
 
 ### 操作提醒
 
-- `nlm login` 可以自動連接已開啟的 Chrome session，不需要手動登入。timeout 設 120 秒。
-- `notebook_query` 的 timeout 設 120 秒已足夠，通常 25-35 秒就會回應。
+- `nlm login`（v0.9.6）會自動啟動 Chrome 並偵測登入，內建 300 秒 timeout，通常不需調整。
+- `notebook_query` 的 timeout 設 120 秒一般足夠（通常 25-35 秒回應）。**但 5-2 大顆粒等複雜查詢可能在 120 秒超時**，建議用 `--timeout 180`。
 - 每個 `notebook_query` 回應後，用 `note_create` 存成 note，標題格式：「Step X - [主題]」。
+
+## 實戰經驗補充（2026-08 冠捷科技 v2 案例新增）
+
+以下為第二次跑完整工作流時遇到的新問題與解法。
+
+### 認證排障（本次最大障礙）
+
+- **舊版 nlm v0.6.5 因 NotebookLM 更名而完全無法認證**：`nlm login` 會卡在「Waiting for sign-in」直到 300 秒超時。升級到 v0.9.6 後問題解決。
+- **升級 nlm 時 binary 可能被佔用**：`uv tool upgrade` 報「程序無法存取檔案」。先 `Stop-Process -Name notebooklm-mcp -Force`，再手動 `Copy-Item` 覆蓋 binary。
+- **`nlm login --force` 預設模式**：v0.9.6 會自動啟動 Chrome 並偵測登入，300 秒 timeout。成功後顯示「Cookies: 52 extracted, CSRF Token: Yes」。
+- **CDP cookie 提取法**（所有 `nlm login` 模式都失敗時的 fallback）：
+  1. 用 Python 啟動帶 debug port 的 Chrome：`subprocess.Popen(['chrome.exe', '--remote-debugging-port=9222', '--remote-allow-origins=*', '--user-data-dir=...', 'https://notebook.google.com/'])`
+  2. 在 Chrome 裡登入 Google 帳號並確認 NotebookLM 頁面載入。
+  3. 用 Python `websocket-client` 透過 CDP 提取 cookies：`Network.getAllCookies` → 篩選 google domain → 存成 cookie header 字串。
+  4. `nlm login --manual --file cookies.txt` 匯入認證。
+  5. **注意**：Chrome 需加 `--remote-allow-origins=*` flag，否則 WebSocket 連接會被 403 拒絕。
+
+### query timeout 建議
+
+- **5-2 大顆粒查詢在 120 秒超時過一次**：建議複雜查詢（特別是 Step 5 的深入問題）用 `--timeout 180`，一般查詢 120 秒已足夠。
+- v0.9.6 CLI 的 `nlm query notebook` 預設 timeout 120 秒，可加 `--timeout 180` 延長。
+
+### data-table 指令需要 description 參數
+
+- `nlm create data-table "NOTEBOOK_ID" "描述文字"` — description 是必填參數，用來指定資料表要整理什麼內容。
+- 範例：`nlm create data-table "ID" "冠捷科技與主要競爭對手的比較：公司名稱、主要業務、市場定位、營收規模"`
+
+### MCP server 配置
+
+- 在 `~/.codex/config.toml` 加入 `[mcp_servers.notebooklm]` 設定後，需**重啟 Codex** 才能生效。同一個 session 中 MCP 工具不會自動載入。
+- MCP 未連線時，所有操作可用 `nlm` CLI 完成，功能完全等價。
+- MCP server 的 `NOTEBOOKLM_HL = "zh-TW"` 環境變數設定輸出語言為繁體中文。
+
+### 其他發現
+
+- **NotebookLM 更名為 Gemini Notebook**：URL 從 `notebooklm.google.com` 變成 `notebook.google.com`，但功能不變，舊 URL 會自動轉址。
+- **Deep Research 找到 29 個來源但只匯入 20 個**：部分來源可能因網頁無法存取或內容不足而被自動過濾，屬正常行為。
+- **status=3 的來源**：Deep Research 匯入後，部分來源 status 為 3（處理失敗），只有 URL 沒有實際內容。這些應在 Step 2 篩選時移除。
+- **Step 0 調整輸出語言**：CLI 模式下可透過 MCP server 環境變數 `NOTEBOOKLM_HL` 或 `nlm chat configure --goal custom --prompt "請用繁體中文回答"` 設定。
