@@ -124,9 +124,10 @@ description: >-
 1. 先根據術語表與來源清單確認資料涵蓋的子主題，再用 `studio_create(notebook_id, artifact_type="mind_map", source_ids=[...], focus_prompt="...")` 生成心智圖。**提醒：直接提問容易只找符合自己預設的答案；先掌握資料範圍，才能建立完整的產業地圖。**
 2. **Studio 確認機制**：`studio_create` 可能先回傳 `pending_confirmation`。把設定（標題、來源、focus_prompt）展示給使用者，取得明確同意後，用相同參數加上 `confirm=True` 重試；未取得確認前，不要把心智圖視為已完成。
 3. 建立後用 `studio_status` 確認 artifact 的 `status=completed`，並記下 `artifact_id`。若 MCP 或 CLI 回傳 `INVALID_ARGUMENT`，先檢查 `artifact_type="mind_map"`、`notebook_id`、`source_ids` 與 `focus_prompt`，再重試已確認的 MCP 呼叫；不要只看「呼叫送出」就宣告完成。
-4. 也可以用 `studio_create(notebook_id, artifact_type="report", report_format="Briefing Doc")` 生成簡介文件。
-5. 向使用者展示全局觀摘要。
-6. **選配｜額外 Studio 產出**：根據研究主題，可額外生成：
+4. **Step 4 硬性完成條件**：只有在 `studio_status` 找到 `type=mind_map`、`status=completed` 且有 `artifact_id` 時，Step 4 才算完成。若心智圖不存在、失敗或仍在等待確認，必須停留在 Step 4；不可用全局摘要、Briefing Doc 或 `notebook_query` 回答代替，也不可繼續 Step 5–7 或宣告整輪完成。
+5. 也可以用 `studio_create(notebook_id, artifact_type="report", report_format="Briefing Doc")` 生成簡介文件。
+6. 向使用者展示全局觀摘要。
+7. **選配｜額外 Studio 產出**：根據研究主題，可額外生成：
    - `studio_create(artifact_type="data_table")` — 資料表，適合整理競爭對手比較、財務數據等結構化資訊
    - Briefing Doc（報告類型）— 適合生成可分享的產業洞察簡報
    - 實戰經驗：冠捷案例中額外建了 2 張資料表 + 1 份 Briefing Doc，比 SOP 規定的更豐富，對後續 Step 5 分析很有幫助
@@ -235,6 +236,7 @@ description: >-
 | 資料 | 理解 | 累積 |
 |---|---|---|
 | 主題明確；Deep Research 已完成 | 術語表與全局觀已建立 | 學習單已用自己的話完成並校正 |
+| 心智圖 artifact 已完成且保存 artifact_id | 已確認資料主要分支 | Step 4 不得以替代摘要通關 |
 | 來源已篩選；至少保留 5 份高品質來源 | 已完成主角、主線與三連問 | 核心內容已存記事；必要時轉為來源 |
 | 重要數字、結論都能回到來源查證 | 能用 30 秒說清楚題目 | 知道下次新資料要怎麼比較 |
 
@@ -330,6 +332,7 @@ description: >-
 ### Studio 心智圖
 
 - **第一次直接建立可能回 `INVALID_ARGUMENT`，且 CLI 備援也可能失敗**：不要把失敗呼叫當成已產出。先用 `studio_status` 確認沒有 mind map artifact，再以明確的繁中 `focus_prompt`、核心 `source_ids` 與使用者確認後的 `confirm=True` 重新建立。
+- **本次曾誤判 Step 4 已完成**：第一次建立失敗後，曾以全局摘要與 Briefing Doc 補位並繼續流程；這不符合硬性完成條件。後續若 `studio_status` 沒有 `mind_map/status=completed`，必須停在 Step 4，不得進入 Step 5–7。
 - **成功條件要記 artifact ID**：本次最後成功建立「顯示技術與 Mini LED 產業圖譜」，並取得 artifact ID；Step 7 的 NotebookLM 總結與 Obsidian 紀錄都應保存這個 ID，方便追蹤與重試。
 
 ### 學習單與回存
