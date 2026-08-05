@@ -45,8 +45,8 @@ description: >-
 | `source_add` | `nlm source add "ID" --url "URL"` 或 `--text "內容"` | 新增來源 |
 | `source_delete` | `nlm source delete "SOURCE_ID" -y` | 刪除來源 |
 | `notebook_query` | `nlm query notebook "ID" "問題" --timeout 120` | 向筆記本提問 |
-| `note_create` | `nlm note create "ID" --title "標題" --content "內容"` | 新增 note |
-| `studio_create(mind_map)` | `nlm create mindmap "ID" --title "標題" -y` | 建立心智圖 |
+| `note(action=create)` | `nlm note create "ID" --title "標題" --content "內容"` | 新增 note |
+| `studio_create(mind_map, confirm=True)` | `nlm create mindmap "ID" --title "標題" -y` | 使用者確認後建立心智圖 |
 | `studio_create(report)` | `nlm create report "ID" --format "Briefing Doc" -y` | 建立報告 |
 | `studio_create(data_table)` | `nlm create data-table "ID" "描述" -y` | 建立資料表（需 description） |
 | `studio_status` | `nlm studio status "ID"` | 查詢 Studio 產出狀態 |
@@ -71,7 +71,7 @@ description: >-
 | Step 4 | 掌握全局觀 | `studio_create(mind_map)` + 選配 Studio 產出 | 自動 |
 | Step 5 | 顆粒度三連問 | `notebook_query` × 多輪 | 自動跑每輪 → 人工讀完再繼續 |
 | Step 6 | 填學習單 + 驗證 | `notebook_query` | 人工填 → 自動驗證 |
-| Step 7 | 存回 Obsidian | `note_create` + filesystem | 自動存檔 |
+| Step 7 | 存回 Obsidian | `note(action=create)` + filesystem | 自動存檔 |
 
 ## Step 0｜定義主角與主線
 
@@ -121,10 +121,12 @@ description: >-
 
 ## Step 4｜掌握全局觀
 
-1. 用 `studio_create(notebook_id, artifact_type="mind_map")` 生成心智圖。**提醒：先掌握資料涵蓋的子主題，才知道真正該從哪裡深入。直接提問容易只找符合自己預設的答案。**
-2. 也可以用 `studio_create(notebook_id, artifact_type="report", report_format="Briefing Doc")` 生成簡介文件。
-3. 向使用者展示全局觀摘要。
-4. **選配｜額外 Studio 產出**：根據研究主題，可額外生成：
+1. 先根據術語表與來源清單確認資料涵蓋的子主題，再用 `studio_create(notebook_id, artifact_type="mind_map", source_ids=[...], focus_prompt="...")` 生成心智圖。**提醒：直接提問容易只找符合自己預設的答案；先掌握資料範圍，才能建立完整的產業地圖。**
+2. **Studio 確認機制**：`studio_create` 可能先回傳 `pending_confirmation`。把設定（標題、來源、focus_prompt）展示給使用者，取得明確同意後，用相同參數加上 `confirm=True` 重試；未取得確認前，不要把心智圖視為已完成。
+3. 建立後用 `studio_status` 確認 artifact 的 `status=completed`，並記下 `artifact_id`。若 MCP 或 CLI 回傳 `INVALID_ARGUMENT`，先檢查 `artifact_type="mind_map"`、`notebook_id`、`source_ids` 與 `focus_prompt`，再重試已確認的 MCP 呼叫；不要只看「呼叫送出」就宣告完成。
+4. 也可以用 `studio_create(notebook_id, artifact_type="report", report_format="Briefing Doc")` 生成簡介文件。
+5. 向使用者展示全局觀摘要。
+6. **選配｜額外 Studio 產出**：根據研究主題，可額外生成：
    - `studio_create(artifact_type="data_table")` — 資料表，適合整理競爭對手比較、財務數據等結構化資訊
    - Briefing Doc（報告類型）— 適合生成可分享的產業洞察簡報
    - 實戰經驗：冠捷案例中額外建了 2 張資料表 + 1 份 Briefing Doc，比 SOP 規定的更豐富，對後續 Step 5 分析很有幫助
@@ -142,7 +144,7 @@ description: >-
 ### 5-1 主角與主線（先跑公司版，再跑產業版）
 
 1. 讀取 5-1 公司版 Prompt，替換 `[公司名稱]`，用 `notebook_query` 執行。**提醒：硬體產業可用上中下游；軟體與品牌更適合用競合或生態系。目標不是列玩家清單，而是說清楚誰影響誰、為何重要。**
-2. 把回答**立刻存為** `note_create`（標題：「5-1 主角與主線 - 公司版」）。
+2. 把回答**立刻存為** `note(action=create)`（標題：「5-1 主角與主線 - 公司版」）。
 3. 讀取 5-1 產業版 Prompt，替換 `[公司所在的產業]`，用 `notebook_query` 執行。
 4. 同樣存為 note。
 5. **暫停**：讓使用者讀完兩個版本的主角與主線，確認理解再繼續。
@@ -221,12 +223,10 @@ description: >-
      - `## 30 秒口語版`（小顆粒結果）
      - `## 學習單校正版`（Step 6 驗證後的版本）
      - `## FAQ`（如有）
-3. 用 `note_create` 在 NotebookLM 裡存一則總結 note。
+3. 用 `note(action=create)` 在 NotebookLM 裡存一則總結 note。
 4. 核心成果（學習單校正版）建議用 `source_add(text=...)` 轉成來源，變成下次研究的起點。
 5. 向使用者報告完成，附上 Obsidian 筆記的檔案路徑。
 6. **未來更新研究**：下次看到產業新消息時，從 `references/prompts.md` 讀取 Step 7 更新研究 Prompt。把新資料用 `source_add` 加入同一個 Notebook（不要另開），再用 `notebook_query` 執行更新研究 Prompt，比較新舊變化。
-eferences/prompts.md 讀取 Step 7 更新研究 Prompt。把新資料用 source_add 加入同一個 Notebook（不要另開），再用 
-otebook_query 執行更新研究 Prompt，比較新舊變化。
 
 **完成檢查**：核心內容已存記事；必要時轉為來源；知道下次新資料要怎麼比較。
 
@@ -250,6 +250,7 @@ otebook_query 執行更新研究 Prompt，比較新舊變化。
 - **nlm CLI 版本過舊**：v0.6.5 及更早版本因 NotebookLM 更名為 Gemini Notebook（URL 變更）而無法認證。用 `uv tool upgrade notebooklm-mcp-cli` 升級到 v0.9.6+。若 binary 被佔用無法替換，先 `Stop-Process -Name notebooklm-mcp -Force` 再手動複製。
 - **MCP 斷線但 Chrome 還開著**：可以用 Chrome browser 的 Playwright evaluate 讀取筆記本頁面內容（對話歷史、來源清單、Studio 產出），作為 MCP 的替代方案。也可以直接用 `nlm` CLI 完成所有操作。
 - **research_status 或 research_import 超時**：這些操作可能在 300 秒超時但仍在背景執行。用 `max_wait=0` 做單次輪詢確認狀態，或用 `notebook_get` 確認來源數量。
+- **Studio 心智圖顯示缺少**：先查 `studio_status`；若 `studio_create` 回 `pending_confirmation`，需取得使用者同意後以 `confirm=True` 重試。若回 `INVALID_ARGUMENT`，用明確的 `source_ids` 與 `focus_prompt` 重試，並以 artifact 的 `status=completed` 為完成條件。
 
 ## 與 Obsidian 知識庫的整合
 
@@ -275,7 +276,7 @@ otebook_query 執行更新研究 Prompt，比較新舊變化。
 
 - `nlm login`（v0.9.6）會自動啟動 Chrome 並偵測登入，內建 300 秒 timeout，通常不需調整。
 - `notebook_query` 的 timeout 設 120 秒一般足夠（通常 25-35 秒回應）。**但 5-2 大顆粒等複雜查詢可能在 120 秒超時**，建議用 `--timeout 180`。
-- 每個 `notebook_query` 回應後，用 `note_create` 存成 note，標題格式：「Step X - [主題]」。
+- 每個 `notebook_query` 回應後，用 `note(action=create)` 存成 note，標題格式：「Step X - [主題]」。
 
 ## 實戰經驗補充（2026-08 冠捷科技 v2 案例新增）
 
@@ -315,3 +316,23 @@ otebook_query 執行更新研究 Prompt，比較新舊變化。
 - **Deep Research 找到 29 個來源但只匯入 20 個**：部分來源可能因網頁無法存取或內容不足而被自動過濾，屬正常行為。
 - **status=3 的來源**：Deep Research 匯入後，部分來源 status 為 3（處理失敗），只有 URL 沒有實際內容。這些應在 Step 2 篩選時移除。
 - **Step 0 調整輸出語言**：CLI 模式下可透過 MCP server 環境變數 `NOTEBOOKLM_HL` 或 `nlm chat configure --goal custom --prompt "請用繁體中文回答"` 設定。
+
+## 實戰經驗補充（2026-08 顯示器產業案例）
+
+以下為本次實際跑完顯示器產業研究後新增的採坑紀錄。
+
+### NotebookLM／研究任務
+
+- **研究輪詢可能出現有效 task ID 變更**：`research_start` 回傳的 task ID 與後續輪詢顯示的有效 task ID 不一定相同；若狀態回應提供新的 ID，後續 `research_status` 與 `research_import` 應以最新 ID 為準。
+- **認證可能在長時間研究中途過期**：本次在 Deep Research 輪詢時遇到 auth expired；用 `nlm login --force` 重新取得 cookies／CSRF 後，再呼叫 `refresh_auth`，即可繼續，不必重建 Notebook。
+- **來源數量不能只看 Deep Research 摘要**：本次找到 23 個來源、匯入回報 19 個，Notebook 實際來源數又可能不同；匯入後一定要用 `notebook_get` 驗證。個別 `source_describe` 失敗時，可保留來源但在查詢時指定已確認的高品質 `source_ids`，不要讓單一來源摘要失敗阻塞整輪研究。
+
+### Studio 心智圖
+
+- **第一次直接建立可能回 `INVALID_ARGUMENT`，且 CLI 備援也可能失敗**：不要把失敗呼叫當成已產出。先用 `studio_status` 確認沒有 mind map artifact，再以明確的繁中 `focus_prompt`、核心 `source_ids` 與使用者確認後的 `confirm=True` 重新建立。
+- **成功條件要記 artifact ID**：本次最後成功建立「顯示技術與 Mini LED 產業圖譜」，並取得 artifact ID；Step 7 的 NotebookLM 總結與 Obsidian 紀錄都應保存這個 ID，方便追蹤與重試。
+
+### 學習單與回存
+
+- **AI 可以協助草擬，但不能跳過使用者改寫**：本次先產生 AI 草稿，等待使用者用自己的話重寫後才執行挑錯驗證；這個停頓是 Step 6 的必要條件，不應為了「繼續」而直接驗證 AI 自己的答案。
+- **研究成果與技能程式碼分開**：本次研究筆記回存到 Obsidian vault；GitHub 只更新可重複使用的 `SKILL.md` 方法與採坑紀錄，不把單次研究筆記、zip／7z 附件或其他未相關檔案一併提交。
